@@ -2,7 +2,7 @@
 
 参考 `s23-ultra-tweaks` 与 `s24plus-wifi7` 的零分区修改架构，为**临时 Root（DFRoot + KernelSU）**下的**国行骁龙 8 Gen 3 版 Galaxy S24 系列（`SM-S9260` 等 `CHC` 机型）**提供 **Galaxy AI 照片环境壁纸（AI 天气壁纸）** 运行时解锁模块。
 
-> ✅ **SM-S9260 实机验证（v1.0.0 实测通过 · v1.1.0 新增去 AI 水印）**：`v1.0.0` 已在国行 Galaxy S24+（`SM-S9260` / `S9260ZCS6DZJ3` / `CHC` / Android 16 / KernelSU 临时 Root）实测解锁 **壁纸与样式 → 照片环境壁纸（天气壁纸）** 入口、`com.samsung.android.aicore` (`FEATURE_WALLPAPER=true`, `FEATURE_DOWNLOAD=true`) 与骁龙 Hexagon V75 端侧模型 `com.samsung.android.vision.model`，**零系统/厂商分区写入**。`v1.1.0` 新增运行时去除 `SpriteWallpaper.apk` AI 水印支持（可实时开关，无需软重启）。
+> ✅ **SM-S9260 实机验证通过（v1.1.0）**：已在国行 Galaxy S24+（`SM-S9260` / `S9260ZCS6DZJ3` / `CHC` / Android 16 / KernelSU 临时 Root）实测验证通过，成功解锁 **壁纸与样式 → 照片环境壁纸（天气壁纸）** 入口、`com.samsung.android.aicore` (`FEATURE_WALLPAPER=true`, `FEATURE_DOWNLOAD=true`) 与骁龙 Hexagon V75 端侧模型 `com.samsung.android.vision.model`，并已实测验证运行时去除 `SpriteWallpaper.apk` AI 水印成功（可实时开关，无需软重启），**全程零系统/厂商分区写入**。
 
 ---
 
