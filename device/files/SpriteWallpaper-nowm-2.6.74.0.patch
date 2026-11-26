@@ -1,0 +1,47 @@
+# Disable AI watermark: SpriteWallpaper.apk (2.6.74.0, md5 31141928ce263641152f573b7607ed85) -> md5 815ce45f76f25aaf87b0927d338923a8
+# Patches La3/b;->c, LN2/a;->a, and LL2/f;->i first instruction to return-void + nop(s).
+# Other changed bytes are the classes.dex SHA-1, Adler-32, and ZIP local/central CRCs.
+# Made by s24plus-weather/tools/nowatermark_patch.py. Format: <zero-based offset> <new byte in octal>
+2442 52
+2443 165
+2444 20
+2445 63
+2484 70
+2485 164
+2486 304
+2487 210
+2488 276
+2489 66
+2490 233
+2491 252
+2492 301
+2493 277
+2494 236
+2495 122
+2496 157
+2497 217
+2498 123
+2499 30
+2500 262
+2501 224
+2502 177
+2503 335
+2504 340
+2505 243
+2506 73
+2507 153
+1701736 16
+1701737 0
+1701738 0
+1701739 0
+1730000 16
+1730002 0
+1730003 0
+1898192 16
+1898193 0
+1898194 0
+1898195 0
+16834741 52
+16834742 165
+16834743 20
+16834744 63
