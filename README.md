@@ -1,74 +1,79 @@
-# S24+ AI Weather Wallpaper (KernelSU 模块 · 零分区写入)
+# S24+ AI Weather Wallpaper (KernelSU module · zero partition writes)
 
-参考 `s23-ultra-tweaks` 与 `s24plus-wifi7` 的零分区修改架构，为**临时 Root（DFRoot + KernelSU）**下的**国行骁龙 8 Gen 3 版 Galaxy S24 系列（`SM-S9260` 等 `CHC` 机型）**提供 **Galaxy AI 照片环境壁纸（AI 天气壁纸）** 运行时解锁模块。
+**English** | [简体中文](README.zh-CN.md)
 
-> ✅ **SM-S9260 实机验证通过（v1.1.0）**：已在国行 Galaxy S24+（`SM-S9260` / `S9260ZCS6DZJ3` / `CHC` / Android 16 / KernelSU 临时 Root）实测验证通过，成功解锁 **壁纸与样式 → 照片环境壁纸（天气壁纸）** 入口、`com.samsung.android.aicore` (`FEATURE_WALLPAPER=true`, `FEATURE_DOWNLOAD=true`) 与骁龙 Hexagon V75 端侧模型 `com.samsung.android.vision.model`，并已实测验证运行时去除 `SpriteWallpaper.apk` AI 水印成功（可实时开关，无需软重启），**全程零系统/厂商分区写入**。
+A runtime unlock module for **Galaxy AI Photo Ambient Wallpaper (AI weather wallpaper)** on **China-market Snapdragon 8 Gen 3 Galaxy S24 series** (`SM-S9260` and other `CHC` models) under **temporary root (DFRoot + KernelSU)**, following the zero-partition-write architecture of `s23-ultra-tweaks` and `s24plus-wifi7`.
 
----
-
-## 1. 适用机型与原理
-
-- **支持**：骁龙 8 Gen 3 版 Galaxy S24 系列（`SM-S921*` / `SM-S926*` / `SM-S928*`，`ro.board.platform=pineapple`，`ro.soc.model=SM8650`）。
-- **不支持**：Exynos 2400 版 S24/S24+（如 `SM-S926B` / `SM-S926N`），模块会在安装期直接拦截。
-- **为什么国行 S24+ 原厂没有天气壁纸？**
-  1. `/system/etc/floating_feature.xml` 缺少 `GENWEATHER`（位于 `SEC_FLOATING_FEATURE_LOCKSCREEN_CONFIG_WALLPAPER_STYLE`）且 `SEC_FLOATING_FEATURE_GENAI_SUPPORT_TIME_WEATHER_WALLPAPER` 为 `None`；
-  2. 国行系统移除了本地推理服务 **Samsung AI Core**（`com.samsung.android.aicore`）；
-  3. 缺少对应 **Hexagon V75（SM8650）** 的本地扩散模型 **Samsung Vision Model**（`com.samsung.android.vision.model`，**`versionCode` 必须以 `500` 结尾**，如 `200517500`；`300` 结尾为 Exynos 2400 版，无法在骁龙版运行）。
-- **为什么不直接用 `pm install` 安装 `Samsung AI Core`？**
-  - 三星 user 正式版固件的 `PackageManager` 会拦截普通安装并报 `INSTALL_FAILED_REJECTED_BY_BUILDTYPE (-3001)`；
-  - 国行系统 `/system/etc/sysconfig/allowed-system-preload-apps.xml` 已内置 `com.samsung.android.aicore` 与 `com.samsung.android.vision.model` 白名单，因此本模块使用 **0 字节 tmpfs 占位 + 只读 `overlay` + `mount -o bind,ro`** 将两者挂载进 `/system/app/`，不占用内存且重启即恢复原厂。
+> ✅ **Verified on a real SM-S9260 (v1.1.0)**: tested on a China-market Galaxy S24+ (`SM-S9260` / `S9260ZCS6DZJ3` / `CHC` / Android 16 / temporary KernelSU root). The **Wallpaper & style → Photo ambient wallpaper (weather wallpaper)** entry, `com.samsung.android.aicore` (`FEATURE_WALLPAPER=true`, `FEATURE_DOWNLOAD=true`) and the Snapdragon Hexagon V75 on-device model `com.samsung.android.vision.model` are unlocked. Runtime removal of the `SpriteWallpaper.apk` AI watermark is also verified working (toggleable live, no soft restart needed), **with zero writes to system/vendor partitions**.
 
 ---
 
-## 2. 零分区写入与安全守则
+## 1. Supported devices and how it works
 
-1. **绝不写入任何只读分区**（`/system`、`/vendor`、`/product`、`/system_ext`、`/optics`、`/prism`）。所有修改均为：
-   - `/data/adb/s24weather/layers/<boot_id>/floating_feature.xml` → `mount -o bind,ro` 覆盖 `/system/etc/floating_feature.xml`；
-   - `/dev/s24weather_app` 0 字节 tmpfs 占位 `overlay` 挂载到 `/system/app/`，再将 `/data/adb/s24weather/apks/SamsungAICore.apk` 和 `SamsungVisionModel.apk` 通过 `mount -o bind,ro` 挂载进对应路径；
-   - `/data/adb/s24weather/patched/SpriteWallpaper.apk`（仅修改 `classes.dex` 中 3 个运行时水印绘制入口为 `return-void` 并更新 DEX/ZIP 校验，保留原文件时间戳）→ `mount -o bind,ro` 覆盖 `/system/priv-app/SpriteWallpaper/SpriteWallpaper.apk`，默认开启，可在 WebUI 中实时关闭恢复原厂水印；
-   - 备份并在回滚/卸载/未启用开机自启的开机时自动恢复 `settings global scs_visual_supported_feature_info`；
-   - 清理 `/data/system/package_cache/*/SamsungAICore-*` 与 `SamsungVisionModel-*`，避免重启恢复原厂后残留过期解析缓存。
-2. **绝不触碰销售码**（`CHC` 保持不变）。
-3. **绝不重启 `servicemanager`**；仅在需要重新加载 `floating_feature.xml` 与 `/system/app` 时重启 `zygote`。
-4. **与 `s24plus-wifi7` 完美共存**：
-   - `/system/app` 挂载前自动保存并恢复已有子挂载（`keep_mounts`/`keep_restore`）；
-   - `floating_feature.xml` 若已被其他模块挂载，会基于当前内容叠加标签而非粗暴覆盖；
-   - 开机自启时等待 40 秒并避让 `/dev/s24wifi7_apply.lock`，防止两个模块同时操作重启冲突，且带 `boot.pending` / `boot.skip` 防卡开机保护。
+- **Supported**: Snapdragon 8 Gen 3 Galaxy S24 series (`SM-S921*` / `SM-S926*` / `SM-S928*`, `ro.board.platform=pineapple`, `ro.soc.model=SM8650`).
+- **Not supported**: Exynos 2400 S24/S24+ (e.g. `SM-S926B` / `SM-S926N`); the module refuses to install on them.
+- **Why does the China-market S24+ ship without weather wallpaper?**
+  1. `/system/etc/floating_feature.xml` lacks `GENWEATHER` (inside `SEC_FLOATING_FEATURE_LOCKSCREEN_CONFIG_WALLPAPER_STYLE`) and sets `SEC_FLOATING_FEATURE_GENAI_SUPPORT_TIME_WEATHER_WALLPAPER` to `None`;
+  2. The China firmware removes the local inference service **Samsung AI Core** (`com.samsung.android.aicore`);
+  3. The matching **Hexagon V75 (SM8650)** local diffusion model **Samsung Vision Model** (`com.samsung.android.vision.model`) is missing. Its **`versionCode` must end in `500`** (e.g. `200517500`); versions ending in `300` are the Exynos 2400 build and cannot run on Snapdragon.
+- **Why not just `pm install` Samsung AI Core?**
+  - `PackageManager` on Samsung user-release firmware rejects normal installs with `INSTALL_FAILED_REJECTED_BY_BUILDTYPE (-3001)`;
+  - The China firmware's `/system/etc/sysconfig/allowed-system-preload-apps.xml` already whitelists `com.samsung.android.aicore` and `com.samsung.android.vision.model`, so this module mounts both into `/system/app/` using a **0-byte tmpfs placeholder + read-only `overlay` + `mount -o bind,ro`** — no RAM cost, and a reboot restores stock.
 
 ---
 
-## 3. 准备工作与安装步骤
+## 2. Zero partition writes and safety rules
 
-### 第 1 步：准备两个三星官方签名 APK（仅需一次）
-从 APKMirror 下载 **骁龙 SM8650 专用（`versionCode` 末三位为 `500`）** 的配对版本（推荐 `2.0.05.17` / `200517500`）：
+1. **Never writes to any read-only partition** (`/system`, `/vendor`, `/product`, `/system_ext`, `/optics`, `/prism`). Every modification is one of:
+   - `/data/adb/s24weather/layers/<boot_id>/floating_feature.xml` → `mount -o bind,ro` over `/system/etc/floating_feature.xml`;
+   - a 0-byte tmpfs placeholder at `/dev/s24weather_app` providing an `overlay` mounted on `/system/app/`, then `/data/adb/s24weather/apks/SamsungAICore.apk` and `SamsungVisionModel.apk` bind-mounted read-only into their paths;
+   - `/data/adb/s24weather/patched/SpriteWallpaper.apk` (only the 3 runtime watermark drawing entry points in `classes.dex` changed to `return-void`, DEX/ZIP checksums updated, original timestamps preserved) → `mount -o bind,ro` over `/system/priv-app/SpriteWallpaper/SpriteWallpaper.apk`. Enabled by default; toggle it off live in the WebUI to restore the stock watermark;
+   - `settings global scs_visual_supported_feature_info` backed up and restored automatically on revert/uninstall/boot without autostart;
+   - `/data/system/package_cache/*/SamsungAICore-*` and `SamsungVisionModel-*` cleaned up so no stale parse cache survives a reboot back to stock.
+2. **Never touches the sales code** (`CHC` stays as is).
+3. **Never restarts `servicemanager`**; `zygote` is restarted only when `floating_feature.xml` and `/system/app` must be reloaded.
+4. **Coexists cleanly with `s24plus-wifi7`**:
+   - existing submounts of `/system/app` are saved and restored (`keep_mounts`/`keep_restore`);
+   - if `floating_feature.xml` is already mounted by another module, tags are layered onto the current content instead of overwriting it;
+   - boot autostart waits 40 seconds and defers while `/dev/s24wifi7_apply.lock` exists, so the two modules never trigger conflicting restarts, with `boot.pending` / `boot.skip` guards against boot loops.
+
+---
+
+## 3. Preparation and installation
+
+### Step 1: Get the two Samsung-signed APKs (once)
+
+From APKMirror, download the matching **Snapdragon SM8650 build (`versionCode` ending in `500`)** pair (recommended `2.0.05.17` / `200517500`):
 - `Samsung AI Core` (`com.samsung.android.aicore`, `200517500`, ~28 MB)
 - `Samsung Vision Model` (`com.samsung.android.vision.model`, `200517500`, ~957 MB)
 
-放到手机目录 `/data/adb/s24weather/apks/`（文件名固定如下）：
+Place them on the phone with these exact names:
 - `/data/adb/s24weather/apks/SamsungAICore.apk`
 - `/data/adb/s24weather/apks/SamsungVisionModel.apk`
 
-### 第 2 步：构建并安装模块
-在电脑执行：
+### Step 2: Build and install the module
+
+On the computer:
 ```bash
 bash build.sh
 ```
-将生成的 `out/s24plus-weather-v1.1.0.zip` 传入手机并在 **KernelSU → 模块 → 安装**，重启一次手机。
+Transfer `out/s24plus-weather-v1.1.0.zip` to the phone and install it via **KernelSU → Modules → Install**, then reboot once.
 
-### 第 3 步：启用与使用
-- 打开 **KernelSU → 模块 → S24+ AI 天气壁纸 → 页面图标（WebUI）**（或点击 Action ▶ 按钮），点击 **「启用天气壁纸」**；
-- 手机会软重启 Android 框架（黑屏约 15–30 秒，不会重启手机）；
-- 默认同时启用 **「去除 AI 生成水印」**（实时挂载去水印版 `SpriteWallpaper.apk`；若需恢复原厂水印，可直接在 WebUI 关闭该开关，无需重启）；
-- 完成后打开 **设置 → 壁纸与样式 → 更改壁纸 → 使用 AI 创建 / 创意 → 照片环境**，选择照片预览并应用；
-- 如需每次重启后自动启用，在 WebUI 打开 **「开机自动启用 (DFRoot + KernelSU)」** 开关即可。
+### Step 3: Enable and use
+
+- Open **KernelSU → Modules → S24+ AI Weather Wallpaper → page icon (WebUI)** (or tap the Action ▶ button) and press **"Enable weather wallpaper"**;
+- The phone soft-restarts the Android framework (black screen for ~15–30 s; the phone itself does not reboot);
+- **"Remove AI-generated watermark"** is enabled by default (mounts the patched `SpriteWallpaper.apk` live; toggle it off in the WebUI to restore the stock watermark without a reboot);
+- Then open **Settings → Wallpaper and style → Change wallpaper → Create with AI / Creative → Photo ambient**, pick a photo, preview and apply;
+- To enable automatically on every boot, turn on **"Auto-enable on boot (DFRoot + KernelSU)"** in the WebUI.
 
 ---
 
-## 4. 恢复原厂与卸载
+## 4. Reverting and uninstalling
 
-- **临时恢复原厂（不重启）**：在 WebUI 点击 **「恢复原厂状态」**，或运行：
+- **Temporary revert (no reboot)**: press **"Restore stock state"** in the WebUI, or run:
   ```bash
   adb shell su -c "sh /data/adb/modules/s24plus_weather/weather.sh start revert"
   ```
-- **重启恢复**：直接重启手机即可回到原厂状态（如已开启开机自启，请先在 WebUI 关闭）。
-- **彻底卸载**：在 KernelSU 中移除本模块并重启，`uninstall.sh` 会在解锁后自动清理解析缓存、还原系统设置并删除 `/data/adb/s24weather`。
+- **Revert by rebooting**: simply reboot the phone (turn off auto-enable in the WebUI first if it is on).
+- **Full uninstall**: remove the module in KernelSU and reboot; `uninstall.sh` then clears the parse caches, restores the system setting and deletes `/data/adb/s24weather`.
